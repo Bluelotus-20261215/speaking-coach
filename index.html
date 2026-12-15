@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="口语陪练">
+<meta name="theme-color" content="#0b0d12">
+<meta name="description" content="自用英语口语陪练：实时听写纠错 + 艾宾浩斯复习">
+<title>口语陪练</title>
+<link rel="apple-touch-icon" href="data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Crect width='180' height='180' rx='40' fill='%230b0d12'/%3E%3Ctext x='90' y='120' font-size='92' text-anchor='middle'%3E%F0%9F%8E%99%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0b0d12; --card:#151922; --card2:#1d2330; --line:#2a3140;
+  --txt:#eef2f8; --sub:#9aa6bb; --dim:#65708a;
+  --accent:#7c6cff; --green:#37d39b; --orange:#ff9f43; --red:#ff5d6c;
+  --radius:18px; --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif;
+  overscroll-behavior:none}
+body{display:flex;flex-direction:column;padding-top:var(--safe-t)}
+#app{flex:1;display:flex;flex-direction:column;min-height:0}
+
+/* 顶栏 */
+header{display:flex;align-items:center;gap:12px;padding:14px 18px 10px}
+header h1{font-size:17px;font-weight:700;margin:0;letter-spacing:.5px}
+header .spacer{flex:1}
+.ring{position:relative;width:44px;height:44px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .track{stroke:#29303d}.ring .bar{stroke:var(--green);transition:stroke-dashoffset .5s}
+.ring .lab{position:absolute;inset:0;display:grid;place-items:center;font-size:10px;color:var(--sub)}
+.streak{font-size:13px;color:var(--orange);font-weight:700;white-space:nowrap}
+
+/* 视图 */
+main{flex:1;min-height:0;overflow-y:auto;padding:4px 16px calc(110px + var(--safe-b))}
+.view{display:none}.view.on{display:block;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 12px;font-weight:700}
+.muted{color:var(--sub);font-size:12px;line-height:1.6}
+.tiny{color:var(--dim);font-size:10.5px}
+.accent{color:var(--accent)}
+.big{font-size:28px;font-weight:800;letter-spacing:1px}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.wrap{flex-wrap:wrap}
+.pill{background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;color:var(--sub)}
+.pill.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;font-size:15px;font-weight:700;
+  background:var(--accent);color:#fff;cursor:pointer;font-family:inherit}
+.btn:active{transform:scale(.985)}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+.btn.green{background:var(--green);color:#06231b}
+.btn.sm{padding:9px 14px;width:auto;font-size:13px;border-radius:11px}
+.stack>*+*{margin-top:10px}
+
+/* 今日任务卡 */
+.task{position:relative;overflow:hidden}
+.task .count{display:flex;gap:18px;margin:14px 0}
+.task .count div{flex:1;background:var(--card2);border-radius:12px;padding:12px;text-align:center}
+.task .count b{font-size:24px;display:block}
+.task .count span{font-size:11px;color:var(--sub)}
+.countdown{font-variant-numeric:tabular-nums;font-size:42px;font-weight:800;letter-spacing:2px;
+  text-align:center;margin:10px 0 4px;color:var(--green)}
+.barline{height:6px;background:#29303d;border-radius:99px;overflow:hidden}
+.barline i{display:block;height:100%;background:var(--green);width:0;transition:width .4s}
+
+/* 对话 */
+#chatWrap{display:flex;flex-direction:column;height:100%;min-height:0}
+#bubbles{flex:1;overflow-y:auto;padding:4px 2px 8px;display:flex;flex-direction:column;gap:12px}
+.bub{max-width:86%;padding:12px 14px;border-radius:16px;font-size:14.5px;line-height:1.55;word-break:break-word}
+.bub.user{align-self:flex-start;background:var(--card2);border-bottom-left-radius:5px}
+.bub.ai{align-self:flex-end;background:#232a52;border-bottom-right-radius:5px}
+.bub.ai .say{color:#b9b0ff;font-weight:700}
+.bub.sys{align-self:center;background:transparent;color:var(--dim);font-size:11.5px;text-align:center;padding:2px}
+.transcript{min-height:44px;background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:11px 13px;font-size:15px;line-height:1.55;margin-bottom:10px}
+.transcript .final{color:var(--txt);font-weight:700}
+.transcript .interim{color:var(--dim)}
+.micbar{display:flex;align-items:center;gap:12px;padding-bottom:6px}
+.mic{width:62px;height:62px;border-radius:50%;border:0;flex:none;font-size:26px;cursor:pointer;
+  background:var(--accent);color:#fff;box-shadow:0 8px 26px rgba(124,108,255,.35)}
+.mic.live{background:var(--red);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 12px rgba(255,93,108,.12)}}
+.mictip{flex:1;font-size:12px;color:var(--sub);line-height:1.5}
+.toggles{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+#todaySentence{background:linear-gradient(135deg,#232a52,#151922);border-color:#3a3f7a}
+
+/* 计划 */
+.heat{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin-top:6px}
+.heat .d{aspect-ratio:1;border-radius:9px;background:var(--card2);display:grid;place-items:center;
+  font-size:10px;color:var(--dim);border:1px solid transparent}
+.heat .d.done{background:var(--green);color:#06231b;font-weight:700}
+.heat .d.miss{background:#20242c;color:#4c5566}
+.heat .d.today{border-color:var(--accent);color:var(--txt)}
+.heat .d.future{opacity:.55}
+input,select{width:100%;background:var(--card2);color:var(--txt);border:1px solid var(--line);
+  border-radius:11px;padding:11px 12px;font-size:14px;font-family:inherit}
+label{font-size:11.5px;color:var(--sub);display:block;margin:10px 0 5px}
+
+/* 底部导航 */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;
+  background:rgba(18,22,30,.96);backdrop-filter:blur(14px);border-top:1px solid var(--line);
+  padding:8px 10px calc(8px + var(--safe-b))}
+nav button{flex:1;border:0;background:transparent;color:var(--dim);font-family:inherit;
+  font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+nav button.on{color:var(--accent)}
+nav button span:first-child{font-size:20px;line-height:1}
+
+/* 弹窗 */
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:50;display:none;
+  align-items:center;justify-content:center;padding:20px}
+.mask.on{display:flex}
+.modal{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px;width:100%;max-width:380px}
+.modal h2{margin:0 0 6px;font-size:19px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.toast{position:fixed;left:50%;bottom:calc(90px + var(--safe-b));transform:translateX(-50%) translateY(20px);
+  background:#22293a;border:1px solid var(--line);border-radius:12px;padding:10px 16px;font-size:12.5px;
+  opacity:0;pointer-events:none;transition:.3s;z-index:60;max-width:86%;text-align:center}
+.toast.on{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>口语陪练 🪶</h1>
+    <div class="spacer"></div>
+    <div class="streak" id="streak">🔥 0</div>
+    <div class="ring">
+      <svg width="44" height="44"><circle class="track" cx="22" cy="22" r="18" fill="none" stroke-width="4"/>
+      <circle class="bar" id="ringBar" cx="22" cy="22" r="18" fill="none" stroke-width="4"
+        stroke-dasharray="113" stroke-dashoffset="113" stroke-linecap="round"/></svg>
+      <div class="lab" id="ringLab">0′</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- 今日 -->
+    <section class="view on" id="view-today">
+      <div class="card task">
+        <h2>今日任务 <span class="tiny" id="todayDate"></span></h2>
+        <div class="muted">目标：1–2 年内用常规词汇和外国人自信流利开口。</div>
+        <div class="count">
+          <div><b id="newNum" class="accent">0</b><span>新学句子</span></div>
+          <div><b id="revNum" style="color:var(--green)">0</b><span>到期复习</span></div>
+        </div>
+        <div class="countdown" id="countdown">15:00</div>
+        <div class="tiny" style="text-align:center">预计约 15 分钟</div>
+        <div class="barline" style="margin:14px 0"><i id="progressBar"></i></div>
+        <div class="row">
+          <button class="btn" id="startBtn">开始练习 →</button>
+          <button class="btn ghost sm" id="timerBtn" title="暂停/继续倒计时">⏸</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>怎么用</h2>
+        <div class="muted">点「开始练习」进入对话页，按住麦克风说英文（可夹中文）。AI 只给正确说法，灰色是临时听写，黑色是定稿。定稿后自动朗读正确句。</div>
+      </div>
+      <div class="card">
+        <h2>今日统计</h2>
+        <div class="row between muted"><span>已练时长</span><b id="minTxt">0 / 15 分钟</b></div>
+        <div class="row between muted" style="margin-top:8px"><span>今日 API 花费估算</span><b id="costTxt">¥0.0000</b></div>
+        <div class="tiny" style="margin-top:8px">按官方价估算：输入 ¥1/百万、缓存命中 ¥0.02/百万、输出 ¥4/百万 token（粗略按字符折算）。</div>
+      </div>
+    </section>
+
+    <!-- 对话 -->
+    <section class="view" id="view-chat">
+      <div id="chatWrap">
+        <div class="card" id="todaySentence">
+          <div class="row between"><span class="tiny">今日句 <b id="sentIdx">0/0</b></span>
+            <span class="row"><button class="btn ghost sm" id="sayBtn">🔊 朗读</button>
+            <button class="btn ghost sm" id="endSession">结束本轮</button></span></div>
+          <div id="sentEn" style="font-size:17px;font-weight:700;margin:8px 0 3px">—</div>
+          <div id="sentZh" class="muted">点开始练习后自动加载</div>
+        </div>
+        <div class="toggles">
+          <button class="pill" id="langBtn">识别：中英混合</button>
+          <button class="pill" id="contBtn">连续听写：关</button>
+        </div>
+        <div id="bubbles">
+          <div class="bub sys">说一句试试：I want to buy 咖啡 / 今天不上班 / 充电器</div>
+        </div>
+        <div>
+          <div class="transcript" id="transcript"><span class="interim">按住麦克风开始说话…</span></div>
+          <div class="micbar">
+            <button class="mic" id="mic">🎤</button>
+            <div class="mictip" id="micTip">按住说话，松手定稿<br>或开启「连续听写」后点击切换</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 计划 -->
+    <section class="view" id="view-plan">
+      <div class="card">
+        <h2>学习计划</h2>
+        <div class="row between"><span class="muted">当前周期</span><b id="planPeriod">—</b></div>
+        <div class="row between" style="margin-top:8px"><span class="muted">开始日期</span><b id="planStart">—</b></div>
+        <div class="row between" style="margin-top:8px"><span class="muted">已学 / 库中总句</span><b id="planProgress">—</b></div>
+        <div class="row between" style="margin-top:8px"><span class="muted">连续打卡</span><b class="streak" id="planStreak">🔥 0 天</b></div>
+        <button class="btn ghost sm" id="rePlan" style="margin-top:14px">重设周期（保留学习记录）</button>
+      </div>
+      <div class="card">
+        <h2>最近 14 天 + 未来 30 天</h2>
+        <div class="muted">绿色=已完成，灰色=断点未打卡，紫框=今天，淡化=未来。</div>
+        <div class="heat" id="heat"></div>
+      </div>
+      <div class="card">
+        <h2>场景库</h2>
+        <div class="row wrap" id="sceneList"></div>
+        <div class="tiny" style="margin-top:10px">编辑 sentences.js 可增删场景与句子，会自动加入排期。</div>
+      </div>
+      <div class="card">
+        <h2>设置</h2>
+        <label>Worker API 地址（POST /api/chat）</label>
+        <input id="apiBase" placeholder="https://your-worker.workers.dev">
+        <label>纠错语气 / 规则（system prompt 前 80 字预览）</label>
+        <input id="promptPrev" readonly>
+        <div class="tiny" style="margin-top:10px">修改纠错风格请改 index.html 里的 SYSTEM_PROMPT 常量。</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<nav>
+  <button class="on" data-v="today"><span>📅</span>今日</button>
+  <button data-v="chat"><span>🎙️</span>对话</button>
+  <button data-v="plan"><span>📊</span>计划</button>
+</nav>
+
+<div class="mask" id="setupMask"><div class="modal">
+  <h2>选一个学习周期</h2>
+  <div class="muted">目标固定：1–2 年内能和外国人用常规词汇自信流利开口。系统按艾宾浩斯节点自动排期。</div>
+  <div class="opts" id="periodOpts">
+    <button class="pill" data-p="week">1 周</button><button class="pill" data-p="month">1 个月</button>
+    <button class="pill" data-p="quarter">3 个月</button><button class="pill" data-p="half">半年</button>
+    <button class="pill" data-p="year">1 年</button>
+  </div>
+  <button class="btn" id="confirmPlan">开始学习</button>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script src="sentences.js"></script>
+<script>
+'use strict';
+/* ===== 可改配置 ===== */
+const SYSTEM_PROMPT = "You are an English speaking coach. The user may mix Chinese and English. Rules:\n1. Immediately give a more natural/correct English expression, strictly in format: You can say \"...\"\n2. Do NOT explain grammar unless the user explicitly asks.\n3. If the user says a single word like '充电器', complete it into a full sentence based on recent context.\n4. No small talk, no praise, just the replacement sentence.";
+let API_BASE = 'https://YOUR-WORKER.workers.dev';   // ← 部署 Worker 后把这里换成你的 https 地址
+const GOAL = '1–2 年内能和外国人用常规词汇自信流利开口';
+const INTERVALS = [1,2,4,7,15,30];
+const NEW_PER_DAY = {week:8, month:4, quarter:2, half:1, year:1};
+const PERIOD_LABEL = {week:'1 周',month:'1 个月',quarter:'3 个月',half:'半年',year:'1 年'};
+const TOTAL_MINUTES = 15;
+
+/* ===== 工具 ===== */
+const $ = s => document.querySelector(s);
+const dayKey = d => { const x=new Date(d||Date.now()); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
+const addDays = (k,n) => { const d=new Date(k+'T12:00:00'); d.setDate(d.getDate()+n); return dayKey(d); };
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2200);}
+// token 粗估：英文约 4 字符/token，中文约 1.5 字符/token
+function estTokens(s){ if(!s) return 0; const zh=(s.match(/[\u4e00-\u9fff]/g)||[]).length; return Math.ceil(zh/1.5+(s.length-zh)/4); }
+
+/* ===== IndexedDB ===== */
+const DB = {
+  db:null,
+  open(){return new Promise((res,rej)=>{const r=indexedDB.open('speakingCoach',1);
+    r.onupgradeneeded=e=>{const db=e.target.result;
+      if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta');
+      if(!db.objectStoreNames.contains('cards'))db.createObjectStore('cards',{keyPath:'id'});
+      if(!db.objectStoreNames.contains('logs'))db.createObjectStore('logs',{keyPath:'date'});
+    };
+    r.onsuccess=e=>{this.db=e.target.result;res()};r.onerror=e=>rej(e.target.error);});},
+  get(store,key){return new Promise((res,rej)=>{const q=this.db.transaction(store).objectStore(store).get(key);
+    q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});},
+  put(store,val,key){return new Promise((res,rej)=>{const q=this.db.transaction(store,'readwrite').objectStore(store).put(val,key);
+    q.onsuccess=()=>res();q.onerror=()=>rej(q.error);});},
+  all(store){return new Promise((res,rej)=>{const q=this.db.transaction(store).objectStore(store).getAll();
+    q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error);});}
+};
+
+/* ===== 状态 ===== */
+let S={ period:null, start:null, lastStudy:null, streak:0, lang:'mixed', continuous:false };
+let cards=[], todayNew=[], todayRev=[], session=[], sessionPos=0, active=false;
+let chatHistory=[], rec=null, recFinal='', recInterim='', silenceTimer=null, lastSent='', firstSpeak=true;
+let timerLeft=TOTAL_MINUTES*60, timerRunning=false, timerId=null, credited=0;
+
+/* ===== 排期 ===== */
+function flattenBank(){const out=[];const bank=window.SENTENCE_BANK||{};
+  Object.keys(bank).forEach(sk=>{(bank[sk].sentences||[]).forEach((s,i)=>out.push({id:sk+'_'+i,scene:sk,en:s.en,zh:s.zh}));});
+  return out;}
+async function makePlan(period){
+  const flat=flattenBank();
+  cards=flat.map((s,i)=>({...s,order:i,stage:0,introduced:false,due:null,done:false}));
+  for(const c of cards) await DB.put('cards',c);
+  S.period=period; S.start=dayKey(); S.lastStudy=null; S.streak=0;
+  await saveMeta(); renderAll();
+}
+async function saveMeta(){for(const k of Object.keys(S)) await DB.put('meta',S[k],k);}
+async function loadMeta(){for(const k of Object.keys(S)){const v=await DB.get('meta',k);if(v!==undefined)S[k]=v;}}
+
+async function computeToday(){
+  const t=dayKey(); cards.sort((a,b)=>a.order-b.order);
+  // 断点续学：所有 due<=今天 的未毕业卡全部捞回，绝不跳过
+  const due=cards.filter(c=>c.introduced && !c.done && c.due && c.due<=t)
+                 .sort((a,b)=>a.due.localeCompare(b.due));
+  let fresh=cards.filter(c=>!c.introduced);
+  const n=NEW_PER_DAY[S.period]||2;
+  if(fresh.length<n){ // 学完一轮：把最早毕业的卡重新作为新学循环并持久化
+    const reuse=cards.filter(c=>c.done).slice(0,n-fresh.length);
+    for(const c of reuse){c.introduced=false;c.done=false;c.stage=0;c.due=null;await DB.put('cards',c);}
+    fresh=fresh.concat(reuse);
+  }
+  todayNew=fresh.slice(0,n); todayRev=due;
+}
+async function completeCard(c){
+  if(!c||c.done)return;
+  // stage 表示已完成的复习次数：新学=0(+1天), 1(+2), 2(+4), 3(+7), 4(+15), 5(+30), 6=毕业
+  if(!c.introduced){ c.introduced=true; c.stage=0; }
+  else { c.stage=c.stage+1; }
+  if(c.stage>=INTERVALS.length){ c.stage=INTERVALS.length; c.due=null; c.done=true; }
+  else { c.due=addDays(dayKey(), INTERVALS[c.stage]); }
+  await DB.put('cards',c);
+  credited+=2; await bumpLog();
+}
+async function bumpLog(){
+  const k=dayKey(); const log=(await DB.get('logs',k))||{date:k,minutes:0,cost:0,done:false,cards:0};
+  log.minutes=Math.max(log.minutes, Math.min(TOTAL_MINUTES, Math.round(credited)));
+  log.cards=(log.cards||0)+1;
+  if(log.minutes>=TOTAL_MINUTES && !log.done){ log.done=true; await updateStreak(); }
+  await DB.put('logs',log,k); updateHeader();
+}
+async function updateStreak(){
+  const y=addDays(dayKey(),-1); const yest=await DB.get('logs',y);
+  S.streak = (yest&&yest.done) ? S.streak+1 : 1; await saveMeta();
+}
+async function addCost(n){const k=dayKey();const log=(await DB.get('logs',k))||{date:k,minutes:0,cost:0,done:false,cards:0};
+  log.cost=(log.cost||0)+n;await DB.put('logs',log,k);}
+
+/* ===== 渲染 ===== */
+async function renderAll(){await computeToday();renderHeader();renderToday();renderPlan();renderTodaySentence();}
+function updateHeader(){
+  const mins=Math.min(TOTAL_MINUTES,credited);
+  $('#ringBar').style.strokeDashoffset=113*(1-mins/TOTAL_MINUTES);
+  $('#ringLab').textContent=mins+'′'; $('#streak').textContent='🔥 '+S.streak;
+  $('#minTxt').textContent=mins+' / '+TOTAL_MINUTES+' 分钟';
+  DB.get('logs',dayKey()).then(l=>{$('#costTxt').textContent='¥'+((l&&l.cost)||0).toFixed(4);});
+}
+function renderHeader(){updateHeader();$('#todayDate').textContent=dayKey();}
+function renderToday(){
+  $('#newNum').textContent=todayNew.length; $('#revNum').textContent=todayRev.length;
+  $('#progressBar').style.width=(Math.min(100,credited/TOTAL_MINUTES*100))+'%';
+}
+function renderTodaySentence(){
+  const c=session[sessionPos];
+  $('#sentIdx').textContent=session.length? (sessionPos+1)+'/'+session.length : '0/0';
+  $('#sentEn').textContent=c?c.en:'—'; $('#sentZh').textContent=c?c.zh:'点开始练习后自动加载';
+}
+function renderPlan(){
+  $('#planPeriod').textContent=PERIOD_LABEL[S.period]||'—';$('#planStart').textContent=S.start||'—';
+  const learned=cards.filter(c=>c.introduced).length;
+  $('#planProgress').textContent=learned+' / '+cards.length;
+  $('#planStreak').textContent='🔥 '+S.streak+' 天';
+  const bank=window.SENTENCE_BANK||{};
+  $('#sceneList').innerHTML=Object.keys(bank).map(k=>'<span class="pill">'+esc(bank[k].icon||'·')+' '+esc(bank[k].name)+' '+(bank[k].sentences||[]).length+'</span>').join('');
+  const heat=$('#heat');heat.innerHTML='';const t=dayKey();
+  // 从 14 天前到 30 天后，共 45 格；断点（过去未打卡）标灰
+  for(let i=-14;i<=30;i++){const d=addDays(t,i);const el=document.createElement('div');
+    el.className='d '+(i===0?'today':i>0?'future':'');el.textContent=d.slice(8);heat.appendChild(el);}
+  DB.all('logs').then(logs=>{const map={};logs.forEach(l=>map[l.date]=l);
+    [...heat.children].forEach((el,idx)=>{const i=idx-14;const d=addDays(t,i);const l=map[d];
+      if(l&&l.done){el.className='d done';el.textContent='✓'+d.slice(8);}
+      else if(i<0){el.className='d miss';}               // 过去未打卡 = 断点，标灰
+      else if(i===0){el.className='d today';}
+      else {el.className='d future';}
+    });
+  });
+  $('#apiBase').value=API_BASE;$('#promptPrev').value=SYSTEM_PROMPT.slice(0,80)+'…';
+}
+function switchView(v){document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='view-'+v));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(v==='plan')renderPlan();}
+
+/* ===== 倒计时 ===== */
+function tick(){ if(!timerRunning)return; timerLeft--;
+  if(timerLeft<=0){timerLeft=0;timerRunning=false;clearInterval(timerId);toast('今日 15 分钟目标达成 🔥');}
+  const m=String(Math.floor(timerLeft/60)).padStart(2,'0'),s=String(timerLeft%60).padStart(2,'0');
+  $('#countdown').textContent=m+':'+s;}
+timerId=setInterval(tick,1000);
+
+/* ===== 语音识别 ===== */
+function initRec(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){$('#micTip').innerHTML='当前浏览器不支持语音识别<br>请用 iPhone Safari（iOS 14.5+）';return;}
+  rec=new SR();rec.lang=S.lang==='en'?'en-US':'zh-CN';rec.continuous=true;rec.interimResults=true;
+  rec.onresult=e=>{let fi='',it='';for(let i=e.resultIndex;i<e.results.length;i++){
+      const r=e.results[i],txt=r[0].transcript; if(r.isFinal)fi+=txt;else it+=txt;}
+    if(fi){recFinal=(recFinal?recFinal+' ':'')+fi.trim();}
+    recInterim=it.trim();drawTranscript();
+    clearTimeout(silenceTimer);silenceTimer=setTimeout(()=>{if(active)flush();},1500);
+  };
+  rec.onerror=e=>{ if(e.error==='not-allowed')toast('请允许麦克风权限'); drawTranscript(); };
+  rec.onend=()=>{ const was=active; active=false;$('#mic').classList.remove('live');
+    if(was&&recFinal.trim())flush(); else drawTranscript();
+    if(S.continuous&&was){setTimeout(()=>{try{rec.start();active=true;$('#mic').classList.add('live');}catch(e){}},250);}
+  };
+}
+function drawTranscript(){const el=$('#transcript');
+  if(!recFinal&&!recInterim){el.innerHTML='<span class="interim">'+(active?'在听…':'按住麦克风开始说话…')+'</span>';return;}
+  el.innerHTML='<span class="final">'+esc(recFinal)+'</span>'+(recInterim?' <span class="interim">'+esc(recInterim)+'</span>':'');}
+function startRec(){if(!rec)initRec();if(!rec)return;
+  recFinal='';recInterim='';try{rec.start();active=true;$('#mic').classList.add('live');drawTranscript();}catch(e){}}
+function stopRec(){if(rec&&active){try{rec.stop();}catch(e){}}active=false;$('#mic').classList.remove('live');}
+function flush(){const text=(recFinal+' '+recInterim).trim();recFinal='';recInterim='';drawTranscript();
+  if(text&&text!==lastSent){lastSent=text;sendUtterance(text);} }
+
+/* ===== 对话 + 流式纠错 ===== */
+function addBubble(role,html){const d=document.createElement('div');d.className='bub '+role;d.innerHTML=html;
+  $('#bubbles').appendChild(d);$('#bubbles').scrollTop=$('#bubbles').scrollHeight;return d;}
+async function sendUtterance(text){
+  addBubble('user',esc(text));
+  const ai=addBubble('ai','<span class="tiny">思考中…</span>');
+  const msgs=chatHistory.slice(-5).concat([{role:'user',content:text}]);
+  const inTok=estTokens(SYSTEM_PROMPT)+msgs.reduce((a,m)=>a+estTokens(m.content),0);
+  const cacheTok=estTokens(SYSTEM_PROMPT);
+  try{
+    const r=await fetch(API_BASE.replace(/\/$/,'')+'/api/chat',{method:'POST',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:msgs,systemPrompt:SYSTEM_PROMPT})});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const reader=r.body.getReader(),dec=new TextDecoder();let buf='',full='';
+    ai.innerHTML='';
+    while(true){const {done,value}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});
+      let p;while((p=buf.indexOf('\n'))>=0){const line=buf.slice(0,p).trim();buf=buf.slice(p+1);
+        if(!line.startsWith('data:'))continue;const data=line.slice(5).trim();if(data==='[DONE]')continue;
+        try{const j=JSON.parse(data);const d=j.choices&&j.choices[0]&&j.choices[0].delta&&j.choices[0].delta.content;
+          if(d){full+=d;ai.innerHTML=renderSay(full);$('#bubbles').scrollTop=$('#bubbles').scrollHeight;}}catch(e){}
+      }}
+    if(!full)full='(无返回)';
+    ai.innerHTML=renderSay(full);
+    chatHistory.push({role:'user',content:text},{role:'assistant',content:full});
+    if(chatHistory.length>12)chatHistory=chatHistory.slice(-10);
+    const outTok=estTokens(full);
+    await addCost((inTok-cacheTok)*1e-6+cacheTok*0.02e-6+outTok*4e-6);
+    speakSay(full);
+    if(activeSession()){const c=session[sessionPos];if(c){await completeCard(c);sessionPos++;renderTodaySentence();renderToday();}
+      if(sessionPos>=session.length){activeSession(false);toast('本轮练习完成 ✓');}}
+    updateHeader();
+  }catch(e){ai.innerHTML='<span style="color:var(--red)">请求失败：'+esc(e.message)+'<br>请检查 API_BASE 与 Worker 部署</span>';}
+}
+function renderSay(s){const m=s.match(/You can say\s*["“]([^"”]+)["”]/i);
+  return m?'You can say <span class="say">"'+esc(m[1])+'"</span>':esc(s);}
+function activeSession(set){if(set===undefined)return session.length>0&&sessionPos<session.length;
+  if(!set){session=[];sessionPos=0;renderTodaySentence();}return set;}
+
+/* ===== TTS ===== */
+function pickVoice(){const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));
+  const female=['samantha','victoria','karen','moira','tessa','fiona','zira','google uk english female'];
+  return vs.find(v=>female.some(n=>v.name.toLowerCase().includes(n)))||vs[0]||null;}
+function speakSay(s){const m=s.match(/You can say\s*["“]([^"”]+)["”]/i);if(!m||!('speechSynthesis' in window))return;
+  const u=new SpeechSynthesisUtterance(m[1]);u.lang='en-US';u.rate=1.0;u.pitch=1.05;const v=pickVoice();if(v)u.voice=v;
+  if(firstSpeak){firstSpeak=false;speechSynthesis.cancel();}speechSynthesis.speak(u);}
+
+/* ===== 事件 ===== */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>switchView(b.dataset.v));
+$('#startBtn').onclick=async()=>{await computeToday();session=todayRev.concat(todayNew);sessionPos=0;activeSession(true);
+  S.lastStudy=dayKey();await saveMeta();renderTodaySentence();switchView('chat');timerRunning=true;$('#timerBtn').textContent='⏸';};
+$('#timerBtn').onclick=()=>{timerRunning=!timerRunning;$('#timerBtn').textContent=timerRunning?'⏸':'▶';};
+$('#endSession').onclick=()=>{activeSession(false);toast('本轮已结束');};
+$('#sayBtn').onclick=()=>{const c=session[sessionPos];if(!c)return;
+  const u=new SpeechSynthesisUtterance(c.en);u.lang='en-US';u.rate=1;const v=pickVoice();if(v)u.voice=v;speechSynthesis.speak(u);};
+$('#langBtn').onclick=()=>{S.lang=S.lang==='en'?'mixed':'en';$('#langBtn').textContent='识别：'+(S.lang==='en'?'英文':'中英混合');
+  if(rec)rec.lang=S.lang==='en'?'en-US':'zh-CN';saveMeta();};
+$('#contBtn').onclick=()=>{S.continuous=!S.continuous;$('#contBtn').classList.toggle('on',S.continuous);
+  $('#contBtn').textContent='连续听写：'+(S.continuous?'开':'关');saveMeta();if(!S.continuous)stopRec();};
+const mic=$('#mic');
+mic.addEventListener('pointerdown',e=>{e.preventDefault();if(S.continuous){flush();return;}startRec();});
+mic.addEventListener('pointerup',e=>{e.preventDefault();if(S.continuous)return;stopRec();setTimeout(flush,220);});
+mic.addEventListener('pointercancel',()=>{stopRec();setTimeout(flush,220);});
+$('#periodOpts').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;
+  document.querySelectorAll('#periodOpts .pill').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#confirmPlan').dataset.p=b.dataset.p;});
+$('#confirmPlan').onclick=async()=>{const p=$('#confirmPlan').dataset.p;if(!p){toast('请先选一个周期');return;}
+  $('#setupMask').classList.remove('on');await makePlan(p);toast('计划已生成，开始吧！');};
+$('#rePlan').onclick=()=>{$('#setupMask').classList.add('on');};
+$('#apiBase').onchange=e=>{API_BASE=e.target.value.trim();toast('API 地址已更新（本次生效，建议同步修改源码）');};
+
+/* ===== 启动 ===== */
+(async function init(){
+  await DB.open();await loadMeta();
+  if(window.SENTENCE_BANK&&!cards.length)cards=await DB.all('cards');
+  $('#contBtn').classList.toggle('on',!!S.continuous);$('#contBtn').textContent='连续听写：'+(S.continuous?'开':'关');
+  $('#langBtn').textContent='识别：'+(S.lang==='en'?'英文':'中英混合');
+  if('speechSynthesis' in window){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{};}
+  if(!S.period)$('#setupMask').classList.add('on');
+  else{await bumpLogSafe();renderAll();}
+  registerSW();
+})();
+async function bumpLogSafe(){const k=dayKey();const log=(await DB.get('logs',k))||{date:k,minutes:0,cost:0,done:false,cards:0};
+  credited=log.minutes||0;await DB.put('logs',log,k);}
+function registerSW(){ if(!('serviceWorker' in navigator))return;
+  const code="self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',()=>{});";
+  try{navigator.serviceWorker.register(URL.createObjectURL(new Blob([code],{type:'text/javascript'}))).catch(()=>{});}catch(e){}
+}
+</script>
+</body>
+</html>

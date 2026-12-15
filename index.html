@@ -250,7 +250,7 @@ nav button span:first-child{font-size:20px;line-height:1}
 'use strict';
 /* ===== 可改配置 ===== */
 const SYSTEM_PROMPT = "You are an English speaking coach. The user may mix Chinese and English. Rules:\n1. Immediately give a more natural/correct English expression, strictly in format: You can say \"...\"\n2. Do NOT explain grammar unless the user explicitly asks.\n3. If the user says a single word like '充电器', complete it into a full sentence based on recent context.\n4. No small talk, no praise, just the replacement sentence.";
-let API_BASE = 'https://YOUR-WORKER.workers.dev';   // ← 部署 Worker 后把这里换成你的 https 地址
+let API_BASE = 'https://speaking-coach-proxy.speaking-coach-ames20261215.workers.dev';   // ← 部署 Worker 后把这里换成你的 https 地址
 const GOAL = '1–2 年内能和外国人用常规词汇自信流利开口';
 const INTERVALS = [1,2,4,7,15,30];
 const NEW_PER_DAY = {week:8, month:4, quarter:2, half:1, year:1};
